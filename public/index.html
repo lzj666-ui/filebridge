@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FileBridge · 文件快传</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>FileBridge</h1>
+        <p>大文件 · 断点续传 · 局域网直传</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="status" id="status"><span class="status-dot" id="statusDot"></span><span id="statusText">连接中</span></span>
+      <span class="sep"></span>
+      <span class="disk" id="diskInfo">存储信息加载中…</span>
+    </div>
+  </header>
+
+  <div class="auth-gate" id="authGate">
+    <div class="auth-card">
+      <div class="auth-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+        </svg>
+      </div>
+      <h2>需要访问口令</h2>
+      <p>此服务已开启口令保护，请输入口令后继续</p>
+      <input type="password" id="authInput" placeholder="请输入访问口令" autocomplete="current-password">
+      <button class="btn primary wide" id="authSubmit">进入</button>
+      <div class="auth-error" id="authError"></div>
+    </div>
+  </div>
+
+  <main class="main">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="p2p" role="tab">点对点快传</button>
+      <button class="tab" data-tab="send" role="tab">云端中转</button>
+      <button class="tab" data-tab="receive" role="tab">接收列表 <span class="badge" id="fileCount">0</span></button>
+    </nav>
+
+    <section class="panel active" id="panel-p2p">
+      <div class="p2p-grid">
+        <div class="p2p-card">
+          <div class="p2p-card-head">
+            <h3>发送文件</h3>
+            <span class="p2p-role-tag">发送端</span>
+          </div>
+          <input type="file" id="p2pFile" hidden>
+          <div id="p2pSendIdle">
+            <button class="btn primary" id="p2pPick">选择要发送的文件</button>
+            <p class="p2p-hint">生成传输码后把链接发给对方，对方点击「接收」即开始点对点直传——文件不经过服务器存储，速度不受网关限制</p>
+          </div>
+          <div id="p2pSendWait" hidden>
+            <div class="p2p-fileline"><span class="p2p-fname" id="p2pSendName"></span><span class="p2p-fsize" id="p2pSendSize"></span></div>
+            <div class="p2p-code" id="p2pCode"></div>
+            <div class="share-line"><input readonly id="p2pLink"><button class="btn ghost sm" id="p2pCopyLink">复制链接</button></div>
+            <p class="p2p-hint" id="p2pSendStatus">等待对方点击「接收」…</p>
+            <div class="p2p-progress" id="p2pSendProg" hidden>
+              <div class="pbar"><i id="p2pSendBar"></i></div>
+              <div class="pstat"><span id="p2pSendStat"></span><span id="p2pSendPct"></span></div>
+            </div>
+            <div class="p2p-actions">
+              <button class="btn ghost sm" id="p2pSendRelay">改用云端中转</button>
+              <button class="btn ghost sm" id="p2pSendCancel">取消发送</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="p2p-card">
+          <div class="p2p-card-head">
+            <h3>接收文件</h3>
+            <span class="p2p-role-tag">接收端</span>
+          </div>
+          <div id="p2pRecvIdle">
+            <div class="p2p-code-input">
+              <input id="p2pCodeInput" placeholder="输入 8 位传输码" maxlength="8" autocomplete="off">
+              <button class="btn primary" id="p2pRecvBtn">接收</button>
+            </div>
+            <div class="p2p-fileinfo" id="p2pRecvInfo"></div>
+            <p class="p2p-hint" id="p2pRecvStatus">打开发送端分享的链接会自动填入传输码</p>
+          </div>
+          <div id="p2pRecvWait" hidden>
+            <div class="p2p-fileline"><span class="p2p-fname" id="p2pRecvName"></span><span class="p2p-fsize" id="p2pRecvSize"></span></div>
+            <p class="p2p-hint" id="p2pRecvStatus2">正在建立点对点连接…</p>
+            <div class="p2p-progress">
+              <div class="pbar"><i id="p2pRecvBar"></i></div>
+              <div class="pstat"><span id="p2pRecvStat"></span><span id="p2pRecvPct"></span></div>
+            </div>
+            <a class="btn primary" id="p2pDlLink" style="display:none;margin-top:10px" download>点击下载文件</a>
+            <button class="btn ghost sm" id="p2pRecvCancel">取消接收</button>
+          </div>
+        </div>
+      </div>
+      <p class="list-tip">双方需同时在线；同一局域网内速度最快。跨网络会先尝试直连与 TURN 中继，仍失败则自动改用云端中转送达。</p>
+    </section>
+
+    <section class="panel" id="panel-send">
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" multiple hidden>
+        <input type="file" id="dirInput" webkitdirectory directory multiple hidden>
+        <div class="dz-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+          </svg>
+        </div>
+        <h2>把文件拖到这里</h2>
+        <p>支持 10GB+ 大文件、多文件排队、刷新或断网后续传</p>
+        <div class="dz-actions">
+          <button class="btn primary" id="pickFiles">选择文件</button>
+          <button class="btn" id="pickDir">选择文件夹</button>
+        </div>
+      </div>
+
+      <div class="settings">
+        <label>分块大小
+          <select id="chunkSize">
+            <option value="2">2 MB</option>
+            <option value="4">4 MB</option>
+            <option value="8" selected>8 MB</option>
+          </select>
+        </label>
+        <label>并发分块
+          <select id="concurrency">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+        <span class="settings-hint">云部署网关限制单请求 ≤8MB，请保持 8 MB 以下；设置保存在本机，进行中的任务沿用原分块大小</span>
+      </div>
+
+      <div class="queue-head">
+        <h3>传输队列 <span id="queueCount"></span></h3>
+        <div class="queue-actions">
+          <button class="btn ghost sm" id="pauseAll">全部暂停</button>
+          <button class="btn ghost sm" id="resumeAll">全部继续</button>
+          <button class="btn ghost sm" id="clearDone">清除已完成</button>
+        </div>
+      </div>
+      <div class="queue" id="queue"></div>
+    </section>
+
+    <section class="panel" id="panel-receive">
+      <div class="list-tools">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="search" placeholder="搜索文件名…" autocomplete="off">
+        </div>
+        <button class="btn ghost sm" id="refreshFiles">刷新列表</button>
+      </div>
+      <div class="file-table" id="fileTable"></div>
+      <p class="list-tip">点击「下载」即可接收文件；「复制链接」可直接发给同一网络内的其他人。</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>FileBridge · 点对点模式文件不经服务器存储；云端中转模式文件仅保存在部署本服务的设备上</span>
+    <span id="footerMode">局域网模式</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

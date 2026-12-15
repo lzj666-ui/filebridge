@@ -1,0 +1,14 @@
+{
+  "name": "filebridge",
+  "version": "1.0.0",
+  "description": "支持 10GB+ 大文件分块断点续传的网页传输服务，零第三方依赖",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["file-transfer", "resumable-upload", "lan", "large-file"],
+  "license": "MIT"
+}
